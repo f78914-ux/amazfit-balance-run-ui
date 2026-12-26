@@ -12,7 +12,7 @@
   <img src="docs/install-qr.png" alt="Amazfit Balance Running UI Install QR Code" width="280" />
 </p>
 
-`zpkd1://raw.githubusercontent.com/f78914-ux/amazfit-balance-run-ui/main/dist/amazfit-balance-run-ui.zpk`
+`zpkd1://raw.githubusercontent.com/f78914-ux/amazfit-balance-run-ui/main/dist/amazfit-balance-run-ui-preview.zpk`
 
 ### 安裝與啟用步驟
 1. **開啟 Zepp App 開發者模式**（已開過可跳過）：手機打開 **Zepp App** → **我的** → **設定** → **關於**，連點 **Zepp 圖示 7 次**。
