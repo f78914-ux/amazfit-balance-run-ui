@@ -5,17 +5,18 @@
     "appName": "Balance 專業跑步介面",
     "appType": "app",
     "version": {
-      "code": 1,
-      "name": "1.0.0"
+      "code": 2,
+      "name": "1.1.0"
     },
     "vender": "CustomRunner",
-    "description": "專為華米 Amazfit Balance (480x480 AMOLED) 打造的高對比大字體專業跑步運動擴展介面",
+    "description": "專為華米 Amazfit Balance (480x480 AMOLED) 打造的高對比大字體專業跑步運動擴展介面，支援手錶點擊切換各區指標並自動記憶",
     "icon": "icon.png"
   },
   "permissions": [
     "data:user.hd.workout",
     "data:user.hd.heart_rate",
-    "data:user.info.profile"
+    "data:user.info.profile",
+    "device:os.local_storage"
   ],
   "runtime": {
     "apiVersion": {

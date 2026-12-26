@@ -1,18 +1,24 @@
 import {
   createWidget,
+  deleteWidget,
   widget,
   align,
   prop,
+  event,
   edit_widget_group_type,
   sport_data,
 } from '@zos/ui'
 import { HeartRate } from '@zos/sensor'
 import { getProfile } from '@zos/user'
+import { localStorage } from '@zos/storage'
 import {
   SCREEN_SIZE,
+  STORAGE_KEY,
   SHOW_TOP_HR_ARC,
-  SLOT_CONFIG,
+  DEFAULT_SLOT_CONFIG,
+  METRIC_CYCLE,
   METRIC_META,
+  SLOT_EDIT_IDS,
   COLORS,
   HR_ZONES,
   TOP_ARC_SEGMENTS,
@@ -22,18 +28,26 @@ import {
 DataWidget({
   state: {
     maxHr: 190,
+    currentBpm: 164,
     hrSensor: null,
     hrCallback: null,
-    nextEditId: 1,
+    slotConfig: { ...DEFAULT_SLOT_CONFIG },
     arcWidgets: [],
-    miniBarGroups: [],
-    hrColorWidgets: [],
-    zoneTextWidgets: [],
-    zoneStrokeWidgets: [],
+    // Per-slot tracked widgets so tapping a slot cleanly rebuilds only that slot
+    slotRecords: {
+      top: null,
+      hero: null,
+      midLeft: null,
+      midRight: null,
+      botLeft: null,
+      botRight: null,
+      bottom: null,
+    },
     lastZoneId: -1,
   },
 
   onInit() {
+    this.loadSavedSlots()
     try {
       const profile = getProfile()
       if (profile && profile.age && profile.age > 10 && profile.age < 100) {
@@ -44,6 +58,28 @@ DataWidget({
     }
   },
 
+  loadSavedSlots() {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY)
+      if (raw) {
+        const parsed = JSON.parse(raw)
+        if (parsed && typeof parsed === 'object') {
+          Object.keys(DEFAULT_SLOT_CONFIG).forEach((key) => {
+            if (parsed[key] && (parsed[key] === 'NONE' || METRIC_META[parsed[key]])) {
+              this.state.slotConfig[key] = parsed[key]
+            }
+          })
+        }
+      }
+    } catch (e) {}
+  },
+
+  saveSlots() {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(this.state.slotConfig))
+    } catch (e) {}
+  },
+
   build() {
     this.drawBackground()
     if (SHOW_TOP_HR_ARC) {
@@ -51,14 +87,9 @@ DataWidget({
     }
     this.drawDividers()
 
-    // 依 SLOT_CONFIG 動態渲染 7 個可自訂區塊
-    this.renderTopSlot(SLOT_CONFIG.top)
-    this.renderHeroSlot(SLOT_CONFIG.hero)
-    this.renderMidSlot(SLOT_CONFIG.midLeft, 36, 192, 132)
-    this.renderMidSlot(SLOT_CONFIG.midRight, 248, 200, 348)
-    this.renderBotSlot(SLOT_CONFIG.botLeft, 72, 160)
-    this.renderBotSlot(SLOT_CONFIG.botRight, 248, 160)
-    this.renderBottomPillSlot(SLOT_CONFIG.bottom)
+    Object.keys(DEFAULT_SLOT_CONFIG).forEach((slotKey) => {
+      this.renderSlot(slotKey)
+    })
 
     this.initHeartRateSensor()
   },
@@ -108,9 +139,48 @@ DataWidget({
     createWidget(widget.FILL_RECT, { x: 239, y: 334, w: 2, h: 74, color: COLORS.DIVIDER })
   },
 
-  createMetricValueWidget(metricKey, box, fontSize, defaultColor) {
+  clearSlot(slotKey) {
+    const rec = this.state.slotRecords[slotKey]
+    if (!rec) return
+    rec.all.forEach((w) => {
+      try {
+        deleteWidget(w)
+      } catch (e) {}
+    })
+    this.state.slotRecords[slotKey] = null
+  },
+
+  cycleSlot(slotKey) {
+    const cur = this.state.slotConfig[slotKey] || 'NONE'
+    const idx = METRIC_CYCLE.indexOf(cur)
+    const next = METRIC_CYCLE[(idx + 1) % METRIC_CYCLE.length]
+    this.state.slotConfig[slotKey] = next
+    this.saveSlots()
+    this.renderSlot(slotKey)
+    this.applyZoneToSlot(slotKey, getZoneByHr(this.state.currentBpm, this.state.maxHr))
+  },
+
+  addHitbox(rec, slotKey, box) {
+    const hitbox = createWidget(widget.TEXT, {
+      x: box.x,
+      y: box.y,
+      w: box.w,
+      h: box.h,
+      text: '',
+      text_size: 16,
+      color: COLORS.BG,
+    })
+    hitbox.addEventListener(event.CLICK_UP, () => {
+      this.cycleSlot(slotKey)
+    })
+    rec.all.push(hitbox)
+  },
+
+  createValueWidget(rec, slotKey, metricKey, box, fontSize, defaultColor) {
     const meta = METRIC_META[metricKey]
-    if (!meta) return null
+    if (!meta) return
+
+    const zone = getZoneByHr(this.state.currentBpm, this.state.maxHr)
 
     if (metricKey === 'HR_ZONE') {
       const txt = createWidget(widget.TEXT, {
@@ -118,18 +188,19 @@ DataWidget({
         y: box.y,
         w: box.w,
         h: box.h,
-        text: meta.mock,
+        text: zone.label,
         text_size: fontSize,
-        color: HR_ZONES[3].color,
+        color: zone.color,
         align_h: align.CENTER_H,
         align_v: align.CENTER_V,
       })
-      this.state.zoneTextWidgets.push(txt)
-      return txt
+      rec.all.push(txt)
+      rec.zoneTexts.push(txt)
+      return
     }
 
     const w = createWidget(widget.SPORT_DATA, {
-      edit_id: this.state.nextEditId++,
+      edit_id: SLOT_EDIT_IDS[slotKey],
       x: box.x,
       y: box.y,
       w: box.w,
@@ -137,7 +208,7 @@ DataWidget({
       category: edit_widget_group_type.SPORTS,
       default_type: sport_data[meta.sportKey],
       text_size: fontSize,
-      text_color: metricKey === 'HR' ? HR_ZONES[3].color : defaultColor,
+      text_color: metricKey === 'HR' ? zone.color : defaultColor,
       text_x: 0,
       text_y: 0,
       text_w: box.w,
@@ -146,152 +217,153 @@ DataWidget({
       rect_visible: false,
       mock_data: meta.mock,
     })
-
+    rec.all.push(w)
     if (metricKey === 'HR') {
-      this.state.hrColorWidgets.push(w)
+      rec.hrValues.push(w)
     }
-    return w
   },
 
-  createMiniHrBar(cx, y) {
+  createMiniHrBar(rec, cx, y) {
+    const zone = getZoneByHr(this.state.currentBpm, this.state.maxHr)
     const barW = 22
     const gap = 5
     const totalW = 5 * barW + 4 * gap
     const startX = Math.round(cx - totalW / 2)
-    const bars = HR_ZONES.map((zone, idx) =>
-      createWidget(widget.FILL_RECT, {
+    const bars = HR_ZONES.map((z, idx) => {
+      const isActive = z.id === zone.id
+      const bar = createWidget(widget.FILL_RECT, {
         x: startX + idx * (barW + gap),
-        y,
+        y: isActive ? y - 1 : y,
         w: barW,
-        h: 6,
+        h: isActive ? 8 : 5,
         radius: 3,
-        color: zone.dimColor,
+        color: isActive ? z.color : z.dimColor,
       })
-    )
-    this.state.miniBarGroups.push({ baseY: y, bars })
-  },
-
-  renderTopSlot(metricKey) {
-    if (!metricKey || metricKey === 'NONE') return
-    const fontSize = metricKey === 'HR_ZONE' ? 22 : 28
-    this.createMetricValueWidget(
-      metricKey,
-      { x: 140, y: 34, w: 200, h: 40 },
-      fontSize,
-      COLORS.TEXT_TIME
-    )
-  },
-
-  renderHeroSlot(metricKey) {
-    if (!metricKey || metricKey === 'NONE') return
-    const meta = METRIC_META[metricKey]
-    if (!meta) return
-
-    createWidget(widget.TEXT, {
-      x: 110,
-      y: 82,
-      w: 260,
-      h: 26,
-      text: meta.label,
-      text_size: 18,
-      color: COLORS.TEXT_LABEL,
-      align_h: align.CENTER_H,
-      align_v: align.CENTER_V,
+      rec.all.push(bar)
+      return bar
     })
+    rec.miniBarGroups.push({ baseY: y, bars })
+  },
 
-    const fontSize = metricKey === 'HR_ZONE' ? 44 : 84
-    this.createMetricValueWidget(
-      metricKey,
-      { x: 50, y: 106, w: 380, h: 86 },
-      fontSize,
-      COLORS.TEXT_PRIMARY
-    )
-
-    if (metricKey === 'HR') {
-      this.createMiniHrBar(240, 192)
+  renderSlot(slotKey) {
+    this.clearSlot(slotKey)
+    const metricKey = this.state.slotConfig[slotKey]
+    const rec = {
+      all: [],
+      hrValues: [],
+      zoneTexts: [],
+      zoneStrokes: [],
+      miniBarGroups: [],
     }
-  },
+    const zone = getZoneByHr(this.state.currentBpm, this.state.maxHr)
 
-  renderMidSlot(metricKey, x, w, cx) {
-    if (!metricKey || metricKey === 'NONE') return
-    const meta = METRIC_META[metricKey]
-    if (!meta) return
-
-    createWidget(widget.TEXT, {
-      x,
-      y: 214,
-      w,
-      h: 26,
-      text: meta.shortLabel,
-      text_size: 18,
-      color: COLORS.TEXT_LABEL,
-      align_h: align.CENTER_H,
-      align_v: align.CENTER_V,
-    })
-
-    const fontSize = metricKey === 'HR_ZONE' ? 28 : 54
-    this.createMetricValueWidget(
-      metricKey,
-      { x, y: 240, w, h: 62 },
-      fontSize,
-      COLORS.TEXT_PRIMARY
-    )
-
-    if (metricKey === 'HR') {
-      this.createMiniHrBar(cx, 306)
+    if (slotKey === 'top') {
+      const box = { x: 140, y: 34, w: 200, h: 40 }
+      if (metricKey === 'NONE') {
+        const hint = createWidget(widget.TEXT, {
+          ...box, text: '·', text_size: 20, color: COLORS.TEXT_MUTED,
+          align_h: align.CENTER_H, align_v: align.CENTER_V,
+        })
+        rec.all.push(hint)
+      } else {
+        this.createValueWidget(rec, slotKey, metricKey, box, metricKey === 'HR_ZONE' ? 22 : 26, COLORS.TEXT_TIME)
+      }
+      this.addHitbox(rec, slotKey, { x: 120, y: 26, w: 240, h: 52 })
+    } else if (slotKey === 'hero') {
+      const hitBox = { x: 46, y: 80, w: 388, h: 120 }
+      if (metricKey === 'NONE') {
+        const hint = createWidget(widget.TEXT, {
+          ...hitBox, text: '點擊切換指標', text_size: 20, color: COLORS.TEXT_MUTED,
+          align_h: align.CENTER_H, align_v: align.CENTER_V,
+        })
+        rec.all.push(hint)
+      } else {
+        const meta = METRIC_META[metricKey]
+        rec.all.push(createWidget(widget.TEXT, {
+          x: 110, y: 82, w: 260, h: 26, text: meta.label, text_size: 18,
+          color: COLORS.TEXT_LABEL, align_h: align.CENTER_H, align_v: align.CENTER_V,
+        }))
+        this.createValueWidget(
+          rec, slotKey, metricKey,
+          { x: 50, y: 106, w: 380, h: 86 },
+          metricKey === 'HR_ZONE' ? 44 : 84,
+          COLORS.TEXT_PRIMARY
+        )
+        if (metricKey === 'HR') this.createMiniHrBar(rec, 240, 192)
+      }
+      this.addHitbox(rec, slotKey, hitBox)
+    } else if (slotKey === 'midLeft' || slotKey === 'midRight') {
+      const x = slotKey === 'midLeft' ? 36 : 248
+      const w = slotKey === 'midLeft' ? 192 : 200
+      const cx = slotKey === 'midLeft' ? 132 : 348
+      const hitBox = { x, y: 210, w, h: 108 }
+      if (metricKey === 'NONE') {
+        const hint = createWidget(widget.TEXT, {
+          ...hitBox, text: '·', text_size: 24, color: COLORS.TEXT_MUTED,
+          align_h: align.CENTER_H, align_v: align.CENTER_V,
+        })
+        rec.all.push(hint)
+      } else {
+        const meta = METRIC_META[metricKey]
+        rec.all.push(createWidget(widget.TEXT, {
+          x, y: 214, w, h: 26, text: meta.shortLabel, text_size: 18,
+          color: COLORS.TEXT_LABEL, align_h: align.CENTER_H, align_v: align.CENTER_V,
+        }))
+        this.createValueWidget(
+          rec, slotKey, metricKey,
+          { x, y: 240, w, h: 62 },
+          metricKey === 'HR_ZONE' ? 28 : 54,
+          COLORS.TEXT_PRIMARY
+        )
+        if (metricKey === 'HR') this.createMiniHrBar(rec, cx, 306)
+      }
+      this.addHitbox(rec, slotKey, hitBox)
+    } else if (slotKey === 'botLeft' || slotKey === 'botRight') {
+      const x = slotKey === 'botLeft' ? 72 : 248
+      const w = 160
+      const hitBox = { x, y: 328, w, h: 86 }
+      if (metricKey === 'NONE') {
+        const hint = createWidget(widget.TEXT, {
+          ...hitBox, text: '·', text_size: 24, color: COLORS.TEXT_MUTED,
+          align_h: align.CENTER_H, align_v: align.CENTER_V,
+        })
+        rec.all.push(hint)
+      } else {
+        const meta = METRIC_META[metricKey]
+        rec.all.push(createWidget(widget.TEXT, {
+          x, y: 332, w, h: 24, text: meta.shortLabel, text_size: 18,
+          color: COLORS.TEXT_LABEL, align_h: align.CENTER_H, align_v: align.CENTER_V,
+        }))
+        this.createValueWidget(
+          rec, slotKey, metricKey,
+          { x, y: 358, w, h: 50 },
+          metricKey === 'HR_ZONE' ? 24 : 44,
+          COLORS.TEXT_PRIMARY
+        )
+      }
+      this.addHitbox(rec, slotKey, hitBox)
+    } else if (slotKey === 'bottom') {
+      const box = { x: 150, y: 422, w: 180, h: 32 }
+      if (metricKey === 'NONE') {
+        const hint = createWidget(widget.TEXT, {
+          ...box, text: '·', text_size: 20, color: COLORS.TEXT_MUTED,
+          align_h: align.CENTER_H, align_v: align.CENTER_V,
+        })
+        rec.all.push(hint)
+      } else {
+        const isZone = metricKey === 'HR_ZONE' || metricKey === 'HR'
+        const strokeColor = isZone ? zone.color : COLORS.TEXT_TIME
+        const pillBg = createWidget(widget.STROKE_RECT, {
+          ...box, radius: 16, line_width: 2, color: strokeColor,
+        })
+        rec.all.push(pillBg)
+        if (isZone) rec.zoneStrokes.push(pillBg)
+        this.createValueWidget(rec, slotKey, metricKey, box, 18, COLORS.TEXT_TIME)
+      }
+      this.addHitbox(rec, slotKey, { x: 136, y: 416, w: 208, h: 46 })
     }
-  },
 
-  renderBotSlot(metricKey, x, w) {
-    if (!metricKey || metricKey === 'NONE') return
-    const meta = METRIC_META[metricKey]
-    if (!meta) return
-
-    createWidget(widget.TEXT, {
-      x,
-      y: 332,
-      w,
-      h: 24,
-      text: meta.shortLabel,
-      text_size: 18,
-      color: COLORS.TEXT_LABEL,
-      align_h: align.CENTER_H,
-      align_v: align.CENTER_V,
-    })
-
-    const fontSize = metricKey === 'HR_ZONE' ? 24 : 44
-    this.createMetricValueWidget(
-      metricKey,
-      { x, y: 358, w, h: 50 },
-      fontSize,
-      COLORS.TEXT_PRIMARY
-    )
-  },
-
-  renderBottomPillSlot(metricKey) {
-    if (!metricKey || metricKey === 'NONE') return
-    const isZone = metricKey === 'HR_ZONE' || metricKey === 'HR'
-    const strokeColor = isZone ? HR_ZONES[3].color : COLORS.TEXT_TIME
-
-    const pillBg = createWidget(widget.STROKE_RECT, {
-      x: 150,
-      y: 422,
-      w: 180,
-      h: 32,
-      radius: 16,
-      line_width: 2,
-      color: strokeColor,
-    })
-    if (isZone) {
-      this.state.zoneStrokeWidgets.push(pillBg)
-    }
-
-    this.createMetricValueWidget(
-      metricKey,
-      { x: 150, y: 422, w: 180, h: 32 },
-      18,
-      COLORS.TEXT_TIME
-    )
+    this.state.slotRecords[slotKey] = rec
   },
 
   initHeartRateSensor() {
@@ -299,11 +371,14 @@ DataWidget({
       this.state.hrSensor = new HeartRate()
       this.state.hrCallback = () => {
         const bpm = this.state.hrSensor.getCurrent()
-        this.updateHrZoneVisual(bpm)
+        if (bpm > 0) {
+          this.state.currentBpm = bpm
+          this.updateHrZoneVisual(bpm)
+        }
       }
       this.startHeartRateUpdates()
     } catch (e) {
-      this.updateHrZoneVisual(164)
+      this.updateHrZoneVisual(this.state.currentBpm)
     }
   },
 
@@ -311,7 +386,8 @@ DataWidget({
     if (!this.state.hrSensor || !this.state.hrCallback) return
     try {
       const current = this.state.hrSensor.getCurrent()
-      this.updateHrZoneVisual(current || 164)
+      if (current > 0) this.state.currentBpm = current
+      this.updateHrZoneVisual(this.state.currentBpm)
       this.state.hrSensor.onCurrentChange(this.state.hrCallback)
     } catch (e) {}
   },
@@ -321,6 +397,31 @@ DataWidget({
     try {
       this.state.hrSensor.offCurrentChange(this.state.hrCallback)
     } catch (e) {}
+  },
+
+  applyZoneToSlot(slotKey, zone) {
+    const rec = this.state.slotRecords[slotKey]
+    if (!rec) return
+    rec.hrValues.forEach((w) => {
+      w.setProperty(prop.MORE, { text_color: zone.color })
+    })
+    rec.zoneStrokes.forEach((w) => {
+      w.setProperty(prop.MORE, { color: zone.color })
+    })
+    rec.zoneTexts.forEach((w) => {
+      w.setProperty(prop.MORE, { text: zone.label, color: zone.color })
+    })
+    rec.miniBarGroups.forEach(({ baseY, bars }) => {
+      bars.forEach((bar, idx) => {
+        const z = HR_ZONES[idx]
+        const isActive = z.id === zone.id
+        bar.setProperty(prop.MORE, {
+          color: isActive ? z.color : z.dimColor,
+          y: isActive ? baseY - 1 : baseY,
+          h: isActive ? 8 : 5,
+        })
+      })
+    })
   },
 
   updateHrZoneVisual(bpm) {
@@ -337,28 +438,8 @@ DataWidget({
       })
     })
 
-    this.state.miniBarGroups.forEach(({ baseY, bars }) => {
-      bars.forEach((bar, idx) => {
-        const z = HR_ZONES[idx]
-        const isActive = z.id === zone.id
-        bar.setProperty(prop.MORE, {
-          color: isActive ? z.color : z.dimColor,
-          y: isActive ? baseY - 1 : baseY,
-          h: isActive ? 8 : 5,
-        })
-      })
-    })
-
-    this.state.hrColorWidgets.forEach((w) => {
-      w.setProperty(prop.MORE, { text_color: zone.color })
-    })
-
-    this.state.zoneStrokeWidgets.forEach((w) => {
-      w.setProperty(prop.MORE, { color: zone.color })
-    })
-
-    this.state.zoneTextWidgets.forEach((w) => {
-      w.setProperty(prop.MORE, { text: zone.label, color: zone.color })
+    Object.keys(this.state.slotRecords).forEach((slotKey) => {
+      this.applyZoneToSlot(slotKey, zone)
     })
   },
 })

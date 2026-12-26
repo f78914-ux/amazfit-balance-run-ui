@@ -1,35 +1,16 @@
 /**
- * 華米 Amazfit Balance (480×480 圓形 AMOLED) 專業跑步介面配置
- * 預設針對「左手配戴」與「防頂部通知遮擋現在時間」最佳化，並同屏顯示全部 7 項指標：
- *   頂部弧形：5 段心率區間光條
- *   頂部列　：步數 (STRIDE_COUNT)
- *   中央主區：即時配速 (PACE)
- *   中排左右：即時心率+色條 (HR) ｜ 平均配速 (PACE_AVG)
- *   下排左右：總距離 (DISTANCE_TOTAL) ｜ 總時間 (DURATION_NET)
- *   底部膠囊：現在時間 (OTHER_CUR_TIME) — 不受頂部來訊通知遮擋
+ * 華米 Amazfit Balance (480×480 圓形 AMOLED) 專業跑步介面 v1.1.0 配置
+ * 支援在手錶上直接點擊任意區塊輪播切換指標，並透過 LocalStorage 自動記憶設定。
  */
 
 export const SCREEN_SIZE = 480
+export const STORAGE_KEY = 'balance_run_ui_slots_v1'
 
 /** 是否顯示頂部 5 段心率區間弧形光條 */
 export const SHOW_TOP_HR_ARC = true
 
-/**
- * 7 個區塊自由排列設定
- * 可填入的值：
- *   'PACE'           即時配速
- *   'PACE_AVG'       平均配速
- *   'PACE_CUR_AVG'   單圈配速
- *   'HR'             即時心率 (自動依心率區間變色 + 5段色條)
- *   'HR_ZONE'        心率區間名稱 (Z1~Z5)
- *   'DISTANCE_TOTAL' 總距離
- *   'DURATION_NET'   總時間
- *   'OTHER_CUR_TIME' 現在時間
- *   'STRIDE_COUNT'   步數 (本次運動步數)
- *   'STRIDE_FREQ'    步頻 (SPM)
- *   'NONE'           不顯示
- */
-export const SLOT_CONFIG = {
+/** 預設 7 個區塊排列（首次開啟使用，之後以手錶點擊儲存的設定為準） */
+export const DEFAULT_SLOT_CONFIG = {
   top: 'STRIDE_COUNT',
   hero: 'PACE',
   midLeft: 'HR',
@@ -38,6 +19,22 @@ export const SLOT_CONFIG = {
   botRight: 'DURATION_NET',
   bottom: 'OTHER_CUR_TIME',
 }
+
+/** 各區塊點擊時輪播的指標順序 */
+export const METRIC_CYCLE = [
+  'PACE',
+  'PACE_AVG',
+  'PACE_CUR_AVG',
+  'HR',
+  'HR_ZONE',
+  'DISTANCE_TOTAL',
+  'DURATION_NET',
+  'OTHER_CUR_TIME',
+  'STRIDE_COUNT',
+  'STRIDE_FREQ',
+  'CONSUME',
+  'NONE',
+]
 
 export const METRIC_META = {
   PACE:           { label: '即時配速 /KM', shortLabel: '即時配速', sportKey: 'PACE',           mock: "4'52\"" },
@@ -50,6 +47,17 @@ export const METRIC_META = {
   OTHER_CUR_TIME: { label: '現在時間',     shortLabel: '現在時間', sportKey: 'OTHER_CUR_TIME', mock: '07:42' },
   STRIDE_COUNT:   { label: '步數 STEPS',   shortLabel: '步數',     sportKey: 'STRIDE_COUNT',   mock: '12480' },
   STRIDE_FREQ:    { label: '步頻 SPM',     shortLabel: '步頻 SPM', sportKey: 'STRIDE_FREQ',    mock: '178' },
+  CONSUME:        { label: '卡路里 KCAL',  shortLabel: '卡路里',   sportKey: 'CONSUME',        mock: '642' },
+}
+
+export const SLOT_EDIT_IDS = {
+  top: 1,
+  hero: 2,
+  midLeft: 3,
+  midRight: 4,
+  botLeft: 5,
+  botRight: 6,
+  bottom: 7,
 }
 
 export const COLORS = {
@@ -57,12 +65,10 @@ export const COLORS = {
   TEXT_PRIMARY: 0xffffff,
   TEXT_TIME: 0xe5e7eb,
   TEXT_LABEL: 0x9ca3af,
+  TEXT_MUTED: 0x3f3f46,
   DIVIDER: 0x27272a,
 }
 
-/**
- * 5 段心率區間設定（依最大心率百分比自動切分）
- */
 export const HR_ZONES = [
   { id: 1, label: 'Z1 熱身恢復', maxPct: 0.60, color: 0x94a3b8, dimColor: 0x262c34 },
   { id: 2, label: 'Z2 燃脂慢跑', maxPct: 0.70, color: 0x38bdf8, dimColor: 0x103142 },
