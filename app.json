@@ -1,0 +1,116 @@
+{
+  "configVersion": "v3",
+  "app": {
+    "appId": 1082026,
+    "appName": "Balance 專業跑步介面",
+    "appType": "app",
+    "version": {
+      "code": 1,
+      "name": "1.0.0"
+    },
+    "vender": "CustomRunner",
+    "description": "專為華米 Amazfit Balance (480x480 AMOLED) 打造的高對比大字體專業跑步運動擴展介面",
+    "icon": "icon.png"
+  },
+  "permissions": [
+    "data:user.hd.workout",
+    "data:user.hd.heart_rate",
+    "data:user.info.profile"
+  ],
+  "runtime": {
+    "apiVersion": {
+      "compatible": "3.6.0",
+      "target": "3.6.0",
+      "minVersion": "3.6.0"
+    }
+  },
+  "targets": {
+    "balance": {
+      "module": {
+        "data-widget": {
+          "widgets": [
+            {
+              "path": "data-widget/index",
+              "name": "專業跑步頁",
+              "icon": "icon.png",
+              "runtime": {
+                "ability": [
+                  {
+                    "type": 1,
+                    "subType": [1, 2, 11, 192, 203]
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      },
+      "platforms": [
+        {
+          "name": "Amazfit Balance",
+          "deviceSource": 8519936
+        },
+        {
+          "name": "Amazfit Balance Global",
+          "deviceSource": 8519937
+        },
+        {
+          "name": "Amazfit Balance Global 2",
+          "deviceSource": 8519939
+        }
+      ],
+      "designWidth": 480
+    },
+    "balance-2": {
+      "module": {
+        "data-widget": {
+          "widgets": [
+            {
+              "path": "data-widget/index",
+              "name": "專業跑步頁",
+              "icon": "icon.png",
+              "runtime": {
+                "ability": [
+                  {
+                    "type": 1,
+                    "subType": [1, 2, 11, 192, 203]
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      },
+      "platforms": [
+        {
+          "name": "Amazfit Balance 2",
+          "deviceSource": 9568513
+        }
+      ],
+      "designWidth": 480
+    }
+  },
+  "i18n": {
+    "zh-TW": {
+      "appName": "Balance 專業跑步介面",
+      "data-widget": {
+        "widgets": [
+          {
+            "name": "專業跑步頁"
+          }
+        ]
+      }
+    },
+    "en-US": {
+      "appName": "Balance Pro Run",
+      "data-widget": {
+        "widgets": [
+          {
+            "name": "Pro Run View"
+          }
+        ]
+      }
+    }
+  },
+  "defaultLanguage": "zh-TW"
+}

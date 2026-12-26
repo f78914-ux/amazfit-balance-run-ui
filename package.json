@@ -1,0 +1,10 @@
+{
+  "name": "amazfit-balance-run-ui",
+  "version": "1.0.0",
+  "description": "Amazfit Balance (480x480) High-Contrast Running Workout Extension for Zepp OS 3.6+",
+  "scripts": {
+    "dev": "zeus dev",
+    "preview": "zeus preview",
+    "build": "zeus build"
+  }
+}
