@@ -1,18 +1,18 @@
-# 華米 Amazfit Balance 專業跑步介面 v1.1.0（Zepp OS 運動擴展）
+# 華米 Amazfit Balance 專業跑步介面 v1.1.1（Zepp OS 運動擴展）
 
 專為 **Amazfit Balance（480×480 圓形 AMOLED，Zepp OS 3.6+ / 4.0）** 打造的高對比大字體專業跑步介面，針對**左手配戴**與**防來訊遮擋現在時間**最佳化，並支援**直接在手錶上點擊任意區塊切換指標**且自動記憶！
 
 ---
 
-## 📲 掃描 QR Code 直接安裝 / 覆蓋升級（v1.1.0）
+## 📲 掃描 QR Code 直接安裝 / 覆蓋升級（v1.1.1）
 
 請使用手機 **Zepp App 開發者模式** 掃描下方 QR Code，即可直接下載安裝或覆蓋升級至 **Amazfit Balance**（涵蓋台灣／國際／陸版 `8519936` / `8519937` / `8519939`）：
 
 <p align="center">
-  <img src="docs/install-qr.png" alt="Amazfit Balance Running UI v1.1.0 Install QR Code" width="280" />
+  <img src="docs/install-qr.png" alt="Amazfit Balance Running UI v1.1.1 Install QR Code" width="280" />
 </p>
 
-`zpkd1://raw.githubusercontent.com/f78914-ux/amazfit-balance-run-ui/main/dist/amazfit-balance-run-ui-preview-v1.1.zpk`
+`zpkd1://raw.githubusercontent.com/f78914-ux/amazfit-balance-run-ui/main/dist/amazfit-balance-run-ui-preview-v1.1.1.zpk`
 
 ### 安裝與啟用步驟
 1. 手機打開 **Zepp App** → **我的** → **Amazfit Balance** → **開發者模式** → **小程序** → 右上角 **「＋」掃描** 上方 QR Code 即可覆蓋更新至 v1.1.0。

@@ -1,6 +1,7 @@
 import {
   createWidget,
   deleteWidget,
+  redraw,
   widget,
   align,
   prop,
@@ -158,6 +159,9 @@ DataWidget({
     this.saveSlots()
     this.renderSlot(slotKey)
     this.applyZoneToSlot(slotKey, getZoneByHr(this.state.currentBpm, this.state.maxHr))
+    try {
+      redraw()
+    } catch (e) {}
   },
 
   addHitbox(rec, slotKey, box) {
@@ -199,8 +203,12 @@ DataWidget({
       return
     }
 
+    // 每個 (區塊 × 指標) 使用獨立唯一的 edit_id，避免 Zepp OS 快取舊指標綁定
+    const metricIdx = Math.max(0, METRIC_CYCLE.indexOf(metricKey))
+    const uniqueEditId = SLOT_EDIT_IDS[slotKey] * 100 + metricIdx + 1
+
     const w = createWidget(widget.SPORT_DATA, {
-      edit_id: SLOT_EDIT_IDS[slotKey],
+      edit_id: uniqueEditId,
       x: box.x,
       y: box.y,
       w: box.w,
@@ -258,7 +266,7 @@ DataWidget({
     const zone = getZoneByHr(this.state.currentBpm, this.state.maxHr)
 
     if (slotKey === 'top') {
-      const box = { x: 140, y: 34, w: 200, h: 40 }
+      const box = { x: 130, y: 34, w: 220, h: 42 }
       if (metricKey === 'NONE') {
         const hint = createWidget(widget.TEXT, {
           ...box, text: '·', text_size: 20, color: COLORS.TEXT_MUTED,
@@ -280,16 +288,16 @@ DataWidget({
       } else {
         const meta = METRIC_META[metricKey]
         rec.all.push(createWidget(widget.TEXT, {
-          x: 110, y: 82, w: 260, h: 26, text: meta.label, text_size: 18,
+          x: 110, y: 80, w: 260, h: 24, text: meta.label, text_size: 18,
           color: COLORS.TEXT_LABEL, align_h: align.CENTER_H, align_v: align.CENTER_V,
         }))
         this.createValueWidget(
           rec, slotKey, metricKey,
-          { x: 50, y: 106, w: 380, h: 86 },
-          metricKey === 'HR_ZONE' ? 44 : 84,
+          { x: 46, y: 102, w: 388, h: 98 },
+          metricKey === 'HR_ZONE' ? 42 : 72,
           COLORS.TEXT_PRIMARY
         )
-        if (metricKey === 'HR') this.createMiniHrBar(rec, 240, 192)
+        if (metricKey === 'HR') this.createMiniHrBar(rec, 240, 194)
       }
       this.addHitbox(rec, slotKey, hitBox)
     } else if (slotKey === 'midLeft' || slotKey === 'midRight') {
@@ -306,13 +314,13 @@ DataWidget({
       } else {
         const meta = METRIC_META[metricKey]
         rec.all.push(createWidget(widget.TEXT, {
-          x, y: 214, w, h: 26, text: meta.shortLabel, text_size: 18,
+          x, y: 212, w, h: 24, text: meta.shortLabel, text_size: 18,
           color: COLORS.TEXT_LABEL, align_h: align.CENTER_H, align_v: align.CENTER_V,
         }))
         this.createValueWidget(
           rec, slotKey, metricKey,
-          { x, y: 240, w, h: 62 },
-          metricKey === 'HR_ZONE' ? 28 : 54,
+          { x, y: 236, w, h: 68 },
+          metricKey === 'HR_ZONE' ? 26 : 50,
           COLORS.TEXT_PRIMARY
         )
         if (metricKey === 'HR') this.createMiniHrBar(rec, cx, 306)
@@ -331,19 +339,19 @@ DataWidget({
       } else {
         const meta = METRIC_META[metricKey]
         rec.all.push(createWidget(widget.TEXT, {
-          x, y: 332, w, h: 24, text: meta.shortLabel, text_size: 18,
+          x, y: 330, w, h: 24, text: meta.shortLabel, text_size: 18,
           color: COLORS.TEXT_LABEL, align_h: align.CENTER_H, align_v: align.CENTER_V,
         }))
         this.createValueWidget(
           rec, slotKey, metricKey,
-          { x, y: 358, w, h: 50 },
-          metricKey === 'HR_ZONE' ? 24 : 44,
+          { x, y: 356, w, h: 54 },
+          metricKey === 'HR_ZONE' ? 22 : 40,
           COLORS.TEXT_PRIMARY
         )
       }
       this.addHitbox(rec, slotKey, hitBox)
     } else if (slotKey === 'bottom') {
-      const box = { x: 150, y: 422, w: 180, h: 32 }
+      const box = { x: 150, y: 422, w: 180, h: 34 }
       if (metricKey === 'NONE') {
         const hint = createWidget(widget.TEXT, {
           ...box, text: '·', text_size: 20, color: COLORS.TEXT_MUTED,
@@ -354,11 +362,11 @@ DataWidget({
         const isZone = metricKey === 'HR_ZONE' || metricKey === 'HR'
         const strokeColor = isZone ? zone.color : COLORS.TEXT_TIME
         const pillBg = createWidget(widget.STROKE_RECT, {
-          ...box, radius: 16, line_width: 2, color: strokeColor,
+          ...box, radius: 17, line_width: 2, color: strokeColor,
         })
         rec.all.push(pillBg)
         if (isZone) rec.zoneStrokes.push(pillBg)
-        this.createValueWidget(rec, slotKey, metricKey, box, 18, COLORS.TEXT_TIME)
+        this.createValueWidget(rec, slotKey, metricKey, box, 20, COLORS.TEXT_TIME)
       }
       this.addHitbox(rec, slotKey, { x: 136, y: 416, w: 208, h: 46 })
     }
